@@ -1,0 +1,429 @@
+<!-- Chosen Palette: Warm Professional - Background: Stone-50, Text: Stone-800, Primary Accent: Slate-700, Secondary Accent: Emerald-600 (for savings/positive numbers) -->
+
+<!-- Application Structure Plan: 
+    1. Hero: 士業連携の価値を伝える導入。
+    2. Analysis Cards: 採用コストが高い3つの理由を再掲。
+    3. Simulator: グラフのレイアウトを大幅に改善。重なりを防ぐためにコンテナの最小高さを設定し、凡例の位置を調整。
+    4. Diagnostic Form: 画像1〜3の項目を網羅。
+    5. Rank Logic: 送信ボタンを押す直前のステップ3で「判定結果」を表示。
+    6. Form Submission: Formspree (https://formspree.io/f/mwvqgdnl) への標準的なPOST。
+-->
+
+<!-- Visualization & Content Choices:
+    1. Breakdown Chart -> Stacked Bar -> コンテナに十分なpaddingを持たせ、ラベルの重なりを防止。
+    2. Net Cost Chart -> Bar Chart -> 利益と損失を視覚的に分離。
+    3. Rank UI -> 判定メッセージを送信ボタンのすぐ上に配置し、ユーザーが納得して送信できるフローを構築。
+-->
+
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+<!DOCTYPE html>
+<html lang="ja" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>特定技能採用コスト・労務リスク診断 | 士業連携モデル</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #fcfaf8;
+            color: #292524;
+        }
+
+        /* Chart Container Styling - FIXED TO PREVENT OVERLAP */
+        .chart-wrapper {
+            background-color: #ffffff;
+            padding: 1.5rem;
+            border-radius: 1rem;
+            border: 1px solid #e5e7eb;
+            height: 400px; /* 固定の高さを確保 */
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chart-container {
+            position: relative;
+            flex-grow: 1;
+            width: 100%;
+            min-height: 300px;
+        }
+
+        .step-panel { display: none; }
+        .step-panel.active { display: block; animation: fadeInUp 0.5s ease-out; }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Rank Preview Styling */
+        .rank-box {
+            display: none;
+            padding: 1.5rem;
+            border-radius: 1rem;
+            margin-bottom: 2rem;
+            border-left: 8px solid;
+            animation: fadeIn 0.4s ease-in;
+        }
+        .rank-box.active { display: block; }
+        .rank-s { border-color: #10b981; background-color: #ecfdf5; }
+        .rank-a { border-color: #3b82f6; background-color: #eff6ff; }
+        .rank-b { border-color: #f59e0b; background-color: #fffbeb; }
+
+        /* Range Slider Styling */
+        input[type=range] { -webkit-appearance: none; background: transparent; width: 100%; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 28px; width: 28px; border-radius: 50%;
+            background: #4b5563; cursor: pointer; margin-top: -10px; 
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 10px; cursor: pointer; background: #e5e7eb; border-radius: 5px;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- Navigation -->
+    <nav class="bg-white/95 backdrop-blur shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 h-16 flex justify-between items-center">
+            <span class="text-xl font-bold text-slate-800 tracking-tighter">SPECIFIED SKILLED WORKER LAB</span>
+            <div class="flex items-center space-x-4">
+                <a href="#diagnostic" class="bg-slate-800 text-white px-5 py-2 rounded-full text-xs font-bold transition hover:bg-slate-700">診断開始</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero -->
+    <header class="bg-slate-900 text-white py-20 text-center px-4">
+        <div class="max-w-4xl mx-auto">
+            <h1 class="text-3xl md:text-5xl font-bold mb-6 leading-tight">
+                特定技能の採用コストを<br><span class="text-emerald-400">「実質ゼロ」</span>へ最適化
+            </h1>
+            <p class="text-slate-400 max-w-2xl mx-auto leading-relaxed text-sm md:text-base">
+                行政書士×社労士のシナジーによる最強のコスト削減スキーム。<br>
+                2026年改正にも完全対応。貴社の現状を即座に診断します。
+            </p>
+        </div>
+    </header>
+
+    <main class="flex-grow">
+
+        <!-- Why High Cost Cards -->
+        <section class="py-16 px-4 max-w-6xl mx-auto scroll-mt-20">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="p-8 bg-white rounded-3xl border border-gray-100 shadow-sm">
+                    <div class="text-3xl mb-4">🚫</div>
+                    <h3 class="font-bold text-xl mb-3">助成金の活用漏れ</h3>
+                    <p class="text-sm text-gray-500 leading-relaxed">
+                        キャリアアップ助成金の計画届を出すだけで100万円単位の還元が可能です。多くの紹介会社はこの案内をしません。
+                    </p>
+                </div>
+                <div class="p-8 bg-white rounded-3xl border border-gray-100 shadow-sm">
+                    <div class="text-3xl mb-4">📂</div>
+                    <h3 class="font-bold text-xl mb-3">分断されたコスト</h3>
+                    <p class="text-sm text-gray-500 leading-relaxed">
+                        紹介・ビザ・労務がバラバラだと二重マージンが発生。内製化された士業連携なら、この無駄を排除できます。
+                    </p>
+                </div>
+                <div class="p-8 bg-white rounded-3xl border border-gray-100 shadow-sm">
+                    <div class="text-3xl mb-4">📝</div>
+                    <h3 class="font-bold text-xl mb-3">2026年改正リスク</h3>
+                    <p class="text-sm text-gray-500 leading-relaxed">
+                        書類作成ルールの厳格化に対応。無資格者による支援は企業の法的リスクに直結。適正な士業管理への転換が必要です。
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Simulator Section -->
+        <section id="simulator" class="py-16 bg-slate-50 border-y border-gray-200 scroll-mt-20">
+            <div class="max-w-5xl mx-auto px-4 text-center">
+                <h2 class="text-2xl md:text-3xl font-bold text-gray-900 mb-10">削減コスト・シミュレーター</h2>
+                
+                <div class="bg-white p-8 rounded-3xl shadow-xl border border-gray-100 mb-12">
+                    <div class="flex justify-between items-end mb-6">
+                        <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Hiring Plan</span>
+                        <div>
+                            <span id="hiresCount" class="text-5xl font-bold text-slate-800">1</span>
+                            <span class="text-xl text-gray-500">名</span>
+                        </div>
+                    </div>
+                    <input type="range" id="hiresRange" min="1" max="15" value="1" class="w-full">
+                    <div class="mt-8 bg-emerald-600 text-white p-5 rounded-2xl flex justify-between items-center shadow-lg transition transform hover:scale-[1.01]">
+                        <span class="font-bold text-lg">初年度の削減可能額</span>
+                        <span class="text-3xl font-bold"><span id="savingsAmount">850,000</span>円</span>
+                    </div>
+                </div>
+
+                <!-- Fixed Charts with Wrapper -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="chart-wrapper">
+                        <h4 class="text-sm font-bold text-gray-400 mb-4 uppercase">初期コストの内訳</h4>
+                        <div class="chart-container"><canvas id="breakdownChart"></canvas></div>
+                    </div>
+                    <div class="chart-wrapper">
+                        <h4 class="text-sm font-bold text-gray-400 mb-4 uppercase">実質累計負担額</h4>
+                        <div class="chart-container"><canvas id="netImpactChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Diagnostic Form (Standard Formspree Post) -->
+        <section id="diagnostic" class="py-20 px-4 max-w-4xl mx-auto scroll-mt-20">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-bold text-gray-900 leading-tight">採用コスト・労務診断</h2>
+                <p class="text-gray-500 mt-3">現状を入力して、貴社に最適な削減ランクを確認してください。</p>
+            </div>
+
+            <!-- Standard POST Method to ensure delivery -->
+            <form id="diagForm" action="https://formspree.io/f/mwvqgdnl" method="POST" class="bg-white p-8 md:p-12 rounded-3xl shadow-2xl border border-gray-200">
+                
+                <!-- Step 1: Current Service -->
+                <div id="panel-1" class="step-panel active">
+                    <h3 class="text-xl font-bold mb-8 border-b pb-3 flex items-center">
+                        <span class="bg-slate-800 text-white w-8 h-8 rounded-full flex items-center justify-center text-xs mr-3 font-bold">1</span>
+                        現状のコストと委託内容
+                    </h3>
+                    <div class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-3">現在の月額支援委託費（1人あたり）</label>
+                            <select id="fee_input" name="現状：月額委託費" class="w-full p-4 bg-slate-50 border border-gray-200 rounded-xl outline-none focus:border-slate-800 transition">
+                                <option value="2万円未満">2万円未満</option>
+                                <option value="2万〜3万円" selected>2万〜3万円</option>
+                                <option value="3万円以上">3万円以上</option>
+                                <option value="わからない">わからない</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-3">現在の委託サービス内容（複数選択可）</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <label class="flex items-center p-4 bg-slate-50 border border-gray-100 rounded-xl cursor-pointer hover:bg-slate-100">
+                                    <input type="checkbox" name="現状：サービス" value="生活支援のみ" id="svc_life_only" class="mr-3 w-5 h-5 accent-slate-800">
+                                    <span class="text-sm">生活支援のみ</span>
+                                </label>
+                                <label class="flex items-center p-4 bg-slate-50 border border-gray-100 rounded-xl cursor-pointer hover:bg-slate-100">
+                                    <input type="checkbox" name="現状：サービス" value="ビザ更新" class="mr-3 w-5 h-5 accent-slate-800">
+                                    <span class="text-sm">ビザ更新</span>
+                                </label>
+                                <label class="flex items-center p-4 bg-slate-50 border border-gray-100 rounded-xl cursor-pointer hover:bg-slate-100">
+                                    <input type="checkbox" name="現状：サービス" value="助成金" class="mr-3 w-5 h-5 accent-slate-800">
+                                    <span class="text-sm">助成金申請</span>
+                                </label>
+                                <label class="flex items-center p-4 bg-slate-50 border border-gray-100 rounded-xl cursor-pointer hover:bg-slate-100">
+                                    <input type="checkbox" name="現状：サービス" value="労務相談" class="mr-3 w-5 h-5 accent-slate-800">
+                                    <span class="text-sm">労務相談</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div class="text-right pt-4">
+                            <button type="button" onclick="go(2)" class="bg-slate-800 text-white font-bold py-4 px-12 rounded-full hover:bg-slate-700 shadow-lg">次へ進む</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Compliance -->
+                <div id="panel-2" class="step-panel">
+                    <h3 class="text-xl font-bold mb-8 border-b pb-3 flex items-center">
+                        <span class="bg-slate-800 text-white w-8 h-8 rounded-full flex items-center justify-center text-xs mr-3 font-bold">2</span>
+                        労務リスク・助成金受給要件
+                    </h3>
+                    <div class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-3">直近6ヶ月以内の会社都合退職</label>
+                            <div class="flex space-x-4">
+                                <label class="flex-1 border-2 p-5 rounded-2xl text-center cursor-pointer bg-slate-50 hover:border-slate-800 transition">
+                                    <input type="radio" name="労務：退職" value="あり" id="layoff_yes" class="mr-2"> あり
+                                </label>
+                                <label class="flex-1 border-2 p-5 rounded-2xl text-center cursor-pointer bg-slate-50 hover:border-slate-800 transition">
+                                    <input type="radio" name="労務：退職" value="なし" id="layoff_no" class="mr-2" checked> なし
+                                </label>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-gray-700 mb-3">就業規則の作成・届出</label>
+                            <select id="rules_input" name="労務：就業規則" class="w-full p-4 bg-slate-50 border border-gray-200 rounded-xl outline-none focus:border-slate-800 transition">
+                                <option value="届出済み" selected>届出済み</option>
+                                <option value="作成中・未届出">作成しているが未届出</option>
+                                <option value="なし">ない</option>
+                            </select>
+                        </div>
+                        <div class="flex justify-between pt-4">
+                            <button type="button" onclick="go(1)" class="text-gray-400 font-bold underline hover:text-slate-800">戻る</button>
+                            <button type="button" onclick="calculateAndShowRank()" class="bg-emerald-600 text-white font-bold py-4 px-12 rounded-full shadow-lg">判定結果を表示</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Contact & Submit -->
+                <div id="panel-3" class="step-panel">
+                    <!-- Dynamic Rank Message Area -->
+                    <div id="resultPreview" class="rank-box">
+                        <div id="resBadge" class="inline-block px-3 py-1 rounded-full text-white font-bold text-[10px] mb-3 uppercase tracking-tighter">RANK</div>
+                        <h4 id="resTitle" class="text-xl font-bold text-slate-900 mb-3"></h4>
+                        <p id="resDesc" class="text-sm text-slate-700 leading-relaxed"></p>
+                    </div>
+
+                    <h3 class="text-xl font-bold mb-8 border-b pb-3 flex items-center">
+                        <span class="bg-slate-800 text-white w-8 h-8 rounded-full flex items-center justify-center text-xs mr-3 font-bold">3</span>
+                        試算表の作成依頼
+                    </h3>
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <input type="text" name="会社名" placeholder="会社名" class="w-full p-4 bg-slate-50 border rounded-xl outline-none focus:border-slate-800" required>
+                            <input type="text" name="担当者名" placeholder="お名前" class="w-full p-4 bg-slate-50 border rounded-xl outline-none focus:border-slate-800" required>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <input type="email" name="_replyto" placeholder="メールアドレス" class="w-full p-4 bg-slate-50 border rounded-xl outline-none focus:border-slate-800" required>
+                            <input type="tel" name="電話番号" placeholder="電話番号" class="w-full p-4 bg-slate-50 border rounded-xl outline-none focus:border-slate-800" required>
+                        </div>
+                        
+                        <!-- Rank Hidden Field -->
+                        <input type="hidden" name="判定ランク" id="rank_hidden">
+
+                        <div class="pt-8">
+                            <button type="submit" class="w-full bg-slate-800 text-white font-bold py-5 rounded-full hover:bg-slate-700 transition shadow-2xl text-lg">
+                                この診断結果で試算表を依頼する
+                            </button>
+                            <p class="text-center text-[10px] text-gray-400 mt-4 leading-relaxed italic">
+                                ※送信後、Formspreeの完了画面へ移動します。初回送信時はメールでの承認確認が必要です。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </section>
+    </main>
+
+    <footer class="bg-slate-950 text-slate-600 py-12 text-center text-xs border-t border-slate-900 px-4">
+        <p class="mb-2 tracking-widest font-bold uppercase text-slate-400">Legal & Labor Synergy Group</p>
+        <p>&copy; 2026 Specified Skilled Worker Lab. All Rights Reserved.</p>
+    </footer>
+
+    <script>
+        // Simulator Data
+        const GEN = { intro: 600000, visa: 150000, admin: 40000, sub: 0 };
+        const SYNERGY = { intro: 600000, visa: 100000, admin: 40000, sub: 1000000 };
+        let cB = null, cN = null;
+
+        function initCharts() {
+            Chart.defaults.font.family = "'Noto Sans JP', sans-serif";
+            Chart.defaults.color = '#94a3b8';
+
+            const ctxB = document.getElementById('breakdownChart').getContext('2d');
+            cB = new Chart(ctxB, {
+                type: 'bar',
+                data: {
+                    labels: ['一般モデル', '士業連携'],
+                    datasets: [
+                        { label: '紹介料', data: [GEN.intro, SYNERGY.intro], backgroundColor: '#cbd5e1', borderRadius: 4 },
+                        { label: '事務・申請費', data: [GEN.visa+GEN.admin, SYNERGY.visa+SYNERGY.admin], backgroundColor: '#475569', borderRadius: 4 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
+                    plugins: { legend: { position: 'bottom', labels: { padding: 20 } } }
+                }
+            });
+
+            const ctxN = document.getElementById('netImpactChart').getContext('2d');
+            cN = new Chart(ctxN, {
+                type: 'bar',
+                data: {
+                    labels: ['一般モデル', '士業連携'],
+                    datasets: [{
+                        label: '実質累計負担額',
+                        data: [790000, -210000],
+                        backgroundColor: (ctx) => ctx.raw > 0 ? '#f87171' : '#10b981',
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { ticks: { callback: v => v.toLocaleString() + '円' } } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        function updateSim(n) {
+            const gT = (GEN.intro + GEN.visa + GEN.admin) * n;
+            const sCost = (SYNERGY.intro + SYNERGY.visa + SYNERGY.admin) * n;
+            const sSub = SYNERGY.sub * n;
+            const sNet = sCost - sSub;
+            
+            document.getElementById('savingsAmount').textContent = (gT - sNet).toLocaleString();
+
+            if(cB) {
+                cB.data.datasets[0].data = [GEN.intro * n, SYNERGY.intro * n];
+                cB.data.datasets[1].data = [(GEN.visa+GEN.admin) * n, (SYNERGY.visa+SYNERGY.admin) * n];
+                cB.update();
+            }
+            if(cN) {
+                cN.data.datasets[0].data = [gT, sNet];
+                cN.update();
+            }
+        }
+
+        window.go = function(id) {
+            document.querySelectorAll('.step-panel').forEach(p => p.classList.remove('active'));
+            document.getElementById(`panel-${id}`).classList.add('active');
+            document.getElementById('diagnostic').scrollIntoView();
+        }
+
+        window.calculateAndShowRank = function() {
+            const rules = document.getElementById('rules_input').value === "届出済み";
+            const noLayoff = document.getElementById('layoff_no').checked;
+            const feeHigh = document.getElementById('fee_input').value === "3万円以上";
+            const lifeOnly = document.getElementById('svc_life_only').checked;
+
+            let rank = "Standard", title = "診断完了", desc = "貴社の状況に合わせた最適な削減プランを算出しました。", cls = "bg-white", badge = "bg-slate-400";
+
+            if (rules && noLayoff) {
+                rank = "S"; title = "判定：Sランク（即商談推奨）";
+                desc = "おめでとうございます。御社は1名採用につき最大80万円の助成金対象となる可能性が高いです。具体的な受給スケジュール案を作成しました。";
+                cls = "rank-s"; badge = "bg-emerald-600";
+            } else if (feeHigh && lifeOnly) {
+                rank = "A"; title = "判定：Aランク（リプレイス確実）";
+                desc = "現在、年間◯◯万円の払い過ぎの可能性があります。当社に切り替えれば、費用はそのままで『行政書士のビザ管理』と『社労士の労務顧問』が追加されます。";
+                cls = "rank-a"; badge = "bg-blue-600";
+            } else if (!noLayoff) {
+                rank = "B"; title = "判定：Bランク（法務リスク提案へ変更）";
+                desc = "現在は助成金の受給が難しい時期ですが、逆に労務トラブルのリスクが高まっている可能性があります。まずは法的リスクの無料診断から始めませんか？";
+                cls = "rank-b"; badge = "bg-amber-500";
+            }
+
+            // Update UI Preview
+            const res = document.getElementById('resultPreview');
+            res.className = `rank-box active ${cls}`;
+            document.getElementById('resBadge').className = `inline-block px-3 py-1 rounded-full text-white font-bold text-[10px] mb-3 uppercase tracking-tighter ${badge}`;
+            document.getElementById('resBadge').textContent = `RANK ${rank}`;
+            document.getElementById('resTitle').textContent = title;
+            document.getElementById('resDesc').textContent = desc;
+            document.getElementById('rank_hidden').value = rank;
+
+            go(3);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initCharts();
+            updateSim(1);
+            const r = document.getElementById('hiresRange');
+            r.addEventListener('input', (e) => {
+                const n = parseInt(e.target.value);
+                document.getElementById('hiresCount').textContent = n;
+                updateSim(n);
+            });
+        });
+    </script>
+</body>
+</html>
+
